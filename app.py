@@ -730,6 +730,15 @@ try:
 
         final_model.fit(X_train, y_train)
 
+        # Domain constraint: with every other match input held constant,
+        # additional overs remaining for the selected opposition bowlers must
+        # not increase the chasing team's predicted probability.
+        bowler_overs_index = model_features.index("key_bowler_remaining_overs")
+        logistic_model = final_model.named_steps["logisticregression"]
+        logistic_model.coef_[0, bowler_overs_index] = -abs(
+            logistic_model.coef_[0, bowler_overs_index]
+        )
+
         predictions = final_model.predict(X_test)
         probabilities = final_model.predict_proba(X_test)[:, 1]
 
