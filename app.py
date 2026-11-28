@@ -946,6 +946,10 @@ try:
                 "striker_sr_prior": striker_sr,
                 "non_striker_sr_prior": non_striker_sr,
 
+                # Diagnostics only; these are not model input features.
+                "striker_record_found": striker_known,
+                "non_striker_record_found": non_striker_known,
+
                 "key_batter_mean_sr": batter_mean,
                 "key_batter_max_sr": batter_max,
                 "key_batter_count": len(batter_names),
@@ -1111,6 +1115,17 @@ try:
             right.metric("Opposition Win Probability", f"{(1 - probability) * 100:.2f}%")
             if unknown_players:
                 st.warning("Some players have no historical records: " + ", ".join(sorted(set(unknown_players))))
+
+            with st.expander("Player impact check (diagnostics)"):
+                st.write(f"**Striker:** {striker}")
+                st.write(f"Historical strike rate used: {features['striker_sr_prior']:.2f}")
+                st.write(f"Historical record found: {'Yes' if features['striker_record_found'] else 'No — default 125.00 used'}")
+                st.divider()
+                st.write(f"**Non-striker:** {non_striker}")
+                st.write(f"Historical strike rate used: {features['non_striker_sr_prior']:.2f}")
+                st.write(f"Historical record found: {'Yes' if features['non_striker_record_found'] else 'No — default 125.00 used'}")
+                st.caption(f"Exact model output: {probability:.8f} (chasing probability)")
+
             st.caption("These are model estimates, not guaranteed match outcomes.")
         except Exception as error:
             st.error(f"Prediction error: {error}")
