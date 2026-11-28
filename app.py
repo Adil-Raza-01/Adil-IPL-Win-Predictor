@@ -7,18 +7,48 @@ ZIP_PATH = Path("ipl_male_json.zip")
 
 @st.cache_resource(show_spinner="Downloading IPL match data and preparing the original model...")
 def prepare_model():
-    if not DATA_DIR.exists() or not any(DATA_DIR.rglob("*.json")):
-        url = "https://cricsheet.org/downloads/ipl_male_json.zip"
-        urllib.request.urlretrieve(url, ZIP_PATH)
-        DATA_DIR.mkdir(exist_ok=True)
-        with zipfile.ZipFile(ZIP_PATH, "r") as zf:
-            zf.extractall(DATA_DIR)
+    """Download and extract Cricsheet IPL JSON files, then expose their paths."""
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+
     json_files = [str(p) for p in DATA_DIR.rglob("*.json")]
+
     if not json_files:
-        raise RuntimeError("No IPL JSON match files were found after download.")
+        url = "https://cricsheet.org/downloads/ipl_male_json.zip"
+        try:
+            request = urllib.request.Request(
+                url,
+                headers={"User-Agent": "Mozilla/5.0"}
+            )
+            with urllib.request.urlopen(request, timeout=120) as response:
+                archive_bytes = response.read()
+
+            if not archive_bytes:
+                raise RuntimeError("Cricsheet returned an empty dataset archive.")
+
+            with open(ZIP_PATH, "wb") as archive_file:
+                archive_file.write(archive_bytes)
+
+            with zipfile.ZipFile(ZIP_PATH, "r") as zf:
+                bad_file = zf.testzip()
+                if bad_file:
+                    raise RuntimeError(f"Dataset ZIP is damaged at: {bad_file}")
+                zf.extractall(DATA_DIR)
+
+            json_files = [str(p) for p in DATA_DIR.rglob("*.json")]
+
+        except Exception as exc:
+            raise RuntimeError(
+                "Could not download or extract the Cricsheet IPL dataset. "
+                f"Details: {exc}"
+            ) from exc
+
+    if not json_files:
+        raise RuntimeError(
+            "The Cricsheet archive was extracted, but no IPL JSON match files "
+            "were found. Please retry the app launch."
+        )
 
     return json_files
-
 
 
 # Streamlit interface: uses the notebook's original calculate_prediction()
@@ -28,7 +58,7 @@ st.caption("Machine-learning estimate of the chasing team's win probability afte
 st.info("The original notebook's player-aware Logistic Regression model is used. First launch downloads Cricsheet IPL data and trains the model.")
 
 try:
-    json_files = prepare_model()
+    prepare_model()
     # Execute the exact notebook model pipeline and prediction-function definitions.
 
     # ================================================================
