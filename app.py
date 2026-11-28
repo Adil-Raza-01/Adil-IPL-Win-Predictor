@@ -995,60 +995,64 @@ try:
     )
 
     st.subheader("Key Batters Yet to Bat")
-    batter_query = st.text_input("Search batter name...", key="batter_search")
-    selected_batters = st.session_state.get("selected_batters", [])
-    batter_matches = [
-        p for p in player_options
-        if batter_query.strip().casefold() in p.casefold()
-        and p not in selected_batters
-    ][:50]
+    selected_batters = st.session_state.setdefault("selected_batters", [])
     batter_choice = st.selectbox(
-        "Choose batter:", options=batter_matches, index=None,
-        placeholder="Search above, then choose a batter...", key="batter_choice"
+        "Search and choose batter:",
+        options=[p for p in player_options if p not in selected_batters],
+        index=None,
+        placeholder="Click here and type a player name to search...",
+        key="batter_choice"
     )
     if st.button("Add batter", key="add_batter"):
         if batter_choice and batter_choice not in selected_batters:
-            st.session_state.selected_batters = selected_batters + [batter_choice]
+            selected_batters.append(batter_choice)
+            st.session_state.selected_batters = selected_batters
             st.rerun()
         else:
-            st.warning("Select a new batter first.")
-    selected_batters = st.session_state.get("selected_batters", [])
+            st.warning("Choose a new batter first.")
     if selected_batters:
-        st.multiselect(
-            "Selected batters:", options=selected_batters,
-            default=selected_batters, key="selected_batters_display",
-            help="Remove a player by deselecting their name."
+        st.write("**Selected batters:** " + ", ".join(selected_batters))
+        remove_batters = st.multiselect(
+            "Remove batter(s), if needed:",
+            options=selected_batters,
+            default=[],
+            key="remove_batters"
         )
-        # Keep the editable selection synchronized with the display widget.
-        st.session_state.selected_batters = st.session_state.selected_batters_display
+        if st.button("Remove selected batter(s)", key="remove_batter_button"):
+            st.session_state.selected_batters = [
+                p for p in selected_batters if p not in remove_batters
+            ]
+            st.rerun()
 
     st.subheader("Key Bowlers Available")
-    bowler_query = st.text_input("Search bowler name...", key="bowler_search")
-    selected_bowlers = st.session_state.get("selected_bowlers", [])
-    bowler_matches = [
-        p for p in player_options
-        if bowler_query.strip().casefold() in p.casefold()
-        and p not in selected_bowlers
-    ][:50]
+    selected_bowlers = st.session_state.setdefault("selected_bowlers", [])
     bowler_choice = st.selectbox(
-        "Choose bowler:", options=bowler_matches, index=None,
-        placeholder="Search above, then choose a bowler...", key="bowler_choice"
+        "Search and choose bowler:",
+        options=[p for p in player_options if p not in selected_bowlers],
+        index=None,
+        placeholder="Click here and type a player name to search...",
+        key="bowler_choice"
     )
     if st.button("Add bowler", key="add_bowler"):
         if bowler_choice and bowler_choice not in selected_bowlers:
-            st.session_state.selected_bowlers = selected_bowlers + [bowler_choice]
+            selected_bowlers.append(bowler_choice)
+            st.session_state.selected_bowlers = selected_bowlers
             st.rerun()
         else:
-            st.warning("Select a new bowler first.")
-
-    selected_bowlers = st.session_state.get("selected_bowlers", [])
+            st.warning("Choose a new bowler first.")
     if selected_bowlers:
-        st.multiselect(
-            "Selected bowlers:", options=selected_bowlers,
-            default=selected_bowlers, key="selected_bowlers_display",
-            help="Remove a player by deselecting their name."
+        st.write("**Selected bowlers:** " + ", ".join(selected_bowlers))
+        remove_bowlers = st.multiselect(
+            "Remove bowler(s), if needed:",
+            options=selected_bowlers,
+            default=[],
+            key="remove_bowlers"
         )
-        st.session_state.selected_bowlers = st.session_state.selected_bowlers_display
+        if st.button("Remove selected bowler(s)", key="remove_bowler_button"):
+            st.session_state.selected_bowlers = [
+                p for p in selected_bowlers if p not in remove_bowlers
+            ]
+            st.rerun()
 
     st.subheader("Remaining Overs Per Selected Bowler")
     bowler_overs = {}
