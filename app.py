@@ -503,10 +503,12 @@ try:
             striker_sr = historical_batting_sr(striker)
             non_striker_sr = historical_batting_sr(non_striker)
 
-            remaining_batter_srs = [
-                historical_batting_sr(p)
-                for p in remaining_batters
-            ]
+            # Keep the three strongest remaining batters, matching the
+            # maximum number of key batters accepted by the website.
+            remaining_batter_srs = sorted(
+                [historical_batting_sr(p) for p in remaining_batters],
+                reverse=True
+            )[:3]
 
             if remaining_batter_srs:
                 key_batter_mean_sr = float(np.mean(remaining_batter_srs))
