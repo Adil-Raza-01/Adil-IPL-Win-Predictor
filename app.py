@@ -63,6 +63,7 @@ try:
     # on input changes instead of rebuilding the dataset and model each rerun.
     @st.cache_resource(show_spinner="Preparing IPL data and training the model (first load only)...")
     def load_model_and_data(json_paths):
+        json_files = list(json_paths)
 
         # ================================================================
         # IPL WIN PROBABILITY PREDICTION
@@ -975,7 +976,7 @@ try:
 
         return (final_model, model_features, model_df, accuracy, auc, player_options, calculate_prediction)
 
-    (final_model, model_features, model_df, accuracy, auc, player_options, calculate_prediction) = load_model_and_data(json_files)
+    (final_model, model_features, model_df, accuracy, auc, player_options, calculate_prediction) = load_model_and_data(tuple(json_files))
 
     st.success(f"Model ready · {len(model_df):,} eligible matches · {len(model_features)} features")
     st.caption(f"Chronological test accuracy: {accuracy:.1%} · ROC-AUC: {auc:.3f}")
