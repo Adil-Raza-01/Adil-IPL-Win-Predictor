@@ -55,7 +55,7 @@ def prepare_model():
 st.set_page_config(page_title="Adil's IPL Win Predictor", page_icon="🏏", layout="centered")
 st.title("🏏 Adil's IPL Win Predictor")
 st.caption("Machine-learning estimate of the chasing team's win probability after 10 overs.")
-st.info("The original notebook's player-aware Logistic Regression model is used. First launch downloads Cricsheet IPL data and trains the model.")
+st.info("Player-aware Logistic Regression trained on historical Cricsheet IPL match situations. First launch downloads data and trains the model.")
 
 try:
     json_files = prepare_model()
@@ -477,15 +477,27 @@ try:
                 and p not in current_batters
             ]
 
-            # Bowlers who have bowled in the first 10 overs
+            # Include the full bowling XI, including bowlers not used yet.
+            # An unused bowler can still have up to four overs available.
+            bowling_team = first_innings.get("team")
+            bowling_roster = info.get("players", {}).get(bowling_team, [])
             available_bowlers = []
 
-            for bowler, legal_balls in bowler_legal_balls.items():
-
-                remaining = max(0, 4 - legal_balls / 6)
-
+            for bowler in bowling_roster:
+                legal_balls = bowler_legal_balls.get(bowler, 0)
+                remaining = max(0.0, 4.0 - legal_balls / 6.0)
                 if remaining > 0:
                     available_bowlers.append((bowler, remaining))
+
+            # Training represents the two strongest available key bowlers;
+            # the website therefore accepts up to two selected key bowlers.
+            available_bowlers.sort(
+                key=lambda item: (
+                    -historical_bowling_wicket_rate(item[0]),
+                    historical_bowling_economy(item[0])
+                )
+            )
+            available_bowlers = available_bowlers[:2]
 
             # Player batting features
             striker_sr = historical_batting_sr(striker)
@@ -730,14 +742,8 @@ try:
 
         final_model.fit(X_train, y_train)
 
-        # Domain constraint: with every other match input held constant,
-        # additional overs remaining for the selected opposition bowlers must
-        # not increase the chasing team's predicted probability.
-        bowler_overs_index = model_features.index("key_bowler_remaining_overs")
-        logistic_model = final_model.named_steps["logisticregression"]
-        logistic_model.coef_[0, bowler_overs_index] = -abs(
-            logistic_model.coef_[0, bowler_overs_index]
-        )
+        # Keep coefficients learned from the historical data unchanged.
+        # Manually forcing coefficient signs can distort probability calibration.
 
         predictions = final_model.predict(X_test)
         probabilities = final_model.predict_proba(X_test)[:, 1]
@@ -1027,9 +1033,12 @@ try:
     )
     if st.button("Add batter", key="add_batter"):
         if batter_choice and batter_choice not in selected_batters:
-            selected_batters.append(batter_choice)
-            st.session_state.selected_batters = selected_batters
-            st.rerun()
+            if len(selected_batters) >= 3:
+                st.warning("Select up to 3 key batters.")
+            else:
+                selected_batters.append(batter_choice)
+                st.session_state.selected_batters = selected_batters
+                st.rerun()
         else:
             st.warning("Choose a new batter first.")
     if selected_batters:
@@ -1057,9 +1066,12 @@ try:
     )
     if st.button("Add bowler", key="add_bowler"):
         if bowler_choice and bowler_choice not in selected_bowlers:
-            selected_bowlers.append(bowler_choice)
-            st.session_state.selected_bowlers = selected_bowlers
-            st.rerun()
+            if len(selected_bowlers) >= 2:
+                st.warning("Select up to 2 key bowlers.")
+            else:
+                selected_bowlers.append(bowler_choice)
+                st.session_state.selected_bowlers = selected_bowlers
+                st.rerun()
         else:
             st.warning("Choose a new bowler first.")
     if selected_bowlers:
