@@ -13,10 +13,11 @@ def prepare_model():
         DATA_DIR.mkdir(exist_ok=True)
         with zipfile.ZipFile(ZIP_PATH, "r") as zf:
             zf.extractall(DATA_DIR)
-    global json_files
     json_files = [str(p) for p in DATA_DIR.rglob("*.json")]
     if not json_files:
         raise RuntimeError("No IPL JSON match files were found after download.")
+
+    return json_files
 
 
 
@@ -27,7 +28,7 @@ st.caption("Machine-learning estimate of the chasing team's win probability afte
 st.info("The original notebook's player-aware Logistic Regression model is used. First launch downloads Cricsheet IPL data and trains the model.")
 
 try:
-    prepare_model()
+    json_files = prepare_model()
     # Execute the exact notebook model pipeline and prediction-function definitions.
 
     # ================================================================
