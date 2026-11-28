@@ -58,7 +58,7 @@ st.caption("Machine-learning estimate of the chasing team's win probability afte
 st.info("The original notebook's player-aware Logistic Regression model is used. First launch downloads Cricsheet IPL data and trains the model.")
 
 try:
-    prepare_model()
+    json_files = prepare_model()
     # Execute the exact notebook model pipeline and prediction-function definitions.
 
     # ================================================================
