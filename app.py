@@ -961,44 +961,138 @@ try:
 
 
 
+    # Build the same searchable player list used by the notebook widgets.
+    player_options = sorted({
+        player
+        for record in match_records
+        for team_players in record["match"].get("info", {}).get("players", {}).values()
+        for player in team_players
+    })
+
     st.success(f"Model ready · {len(model_df):,} eligible matches · {len(model_features)} features")
     st.caption(f"Chronological test accuracy: {accuracy:.1%} · ROC-AUC: {auc:.3f}")
     st.divider()
-    st.subheader("Match situation after 10 overs")
-    with st.form("prediction_form"):
-        c1, c2 = st.columns(2)
-        with c1:
-            score = st.number_input("Score after 10 overs", min_value=0, max_value=300, value=100)
-            wickets = st.number_input("Wickets lost", min_value=0, max_value=9, value=3, step=1)
-        with c2:
-            target = st.number_input("Target", min_value=1, max_value=400, value=180)
-            last3 = st.number_input("Runs in last 3 overs", min_value=0, max_value=100, value=35)
-        st.subheader("Batters at the crease")
-        striker = st.text_input("Striker", placeholder="e.g. V Kohli")
-        non_striker = st.text_input("Non-striker", placeholder="e.g. F du Plessis")
-        batters = st.text_area("Key batters yet to bat", placeholder="One player per line or comma-separated")
-        bowlers = st.text_area("Key bowlers and remaining overs", placeholder="Jasprit Bumrah - 2.0\nTrent Boult - 1.5")
-        venues = sorted(model_df["venue"].dropna().unique().tolist())
-        venue = st.selectbox("Match venue", venues)
-        submitted = st.form_submit_button("PREDICT WIN PROBABILITY", type="primary", use_container_width=True)
 
-    if submitted:
+    st.header("IPL Win Probability Predictor")
+    st.subheader("Match Situation")
+
+    col1, col2 = st.columns(2)
+    with col1:
+        score = st.number_input("Score after 10 overs:", min_value=0, max_value=300, value=0, step=1)
+        wickets = st.selectbox("Wickets lost:", options=list(range(10)), index=0)
+    with col2:
+        target = st.number_input("Target:", min_value=0, max_value=400, value=0, step=1)
+        last3 = st.number_input("Runs in last 3 overs:", min_value=0, max_value=100, value=0, step=1)
+
+    st.subheader("Current Batters")
+    striker = st.selectbox(
+        "Striker:", options=player_options, index=None,
+        placeholder="Type or select player name...", key="striker_select"
+    )
+    non_striker = st.selectbox(
+        "Non-striker:", options=player_options, index=None,
+        placeholder="Type or select player name...", key="non_striker_select"
+    )
+
+    st.subheader("Key Batters Yet to Bat")
+    batter_query = st.text_input("Search batter name...", key="batter_search")
+    selected_batters = st.session_state.get("selected_batters", [])
+    batter_matches = [
+        p for p in player_options
+        if batter_query.strip().casefold() in p.casefold()
+        and p not in selected_batters
+    ][:50]
+    batter_choice = st.selectbox(
+        "Choose batter:", options=batter_matches, index=None,
+        placeholder="Search above, then choose a batter...", key="batter_choice"
+    )
+    if st.button("Add batter", key="add_batter"):
+        if batter_choice and batter_choice not in selected_batters:
+            st.session_state.selected_batters = selected_batters + [batter_choice]
+            st.rerun()
+        else:
+            st.warning("Select a new batter first.")
+    selected_batters = st.session_state.get("selected_batters", [])
+    if selected_batters:
+        st.multiselect(
+            "Selected batters:", options=selected_batters,
+            default=selected_batters, key="selected_batters_display",
+            help="Remove a player by deselecting their name."
+        )
+        # Keep the editable selection synchronized with the display widget.
+        st.session_state.selected_batters = st.session_state.selected_batters_display
+
+    st.subheader("Key Bowlers Available")
+    bowler_query = st.text_input("Search bowler name...", key="bowler_search")
+    selected_bowlers = st.session_state.get("selected_bowlers", [])
+    bowler_matches = [
+        p for p in player_options
+        if bowler_query.strip().casefold() in p.casefold()
+        and p not in selected_bowlers
+    ][:50]
+    bowler_choice = st.selectbox(
+        "Choose bowler:", options=bowler_matches, index=None,
+        placeholder="Search above, then choose a bowler...", key="bowler_choice"
+    )
+    if st.button("Add bowler", key="add_bowler"):
+        if bowler_choice and bowler_choice not in selected_bowlers:
+            st.session_state.selected_bowlers = selected_bowlers + [bowler_choice]
+            st.rerun()
+        else:
+            st.warning("Select a new bowler first.")
+
+    selected_bowlers = st.session_state.get("selected_bowlers", [])
+    if selected_bowlers:
+        st.multiselect(
+            "Selected bowlers:", options=selected_bowlers,
+            default=selected_bowlers, key="selected_bowlers_display",
+            help="Remove a player by deselecting their name."
+        )
+        st.session_state.selected_bowlers = st.session_state.selected_bowlers_display
+
+    st.subheader("Remaining Overs Per Selected Bowler")
+    bowler_overs = {}
+    for index, bowler_name in enumerate(st.session_state.get("selected_bowlers", [])):
+        overs_key = "remaining_overs_" + str(index) + "_" + str(abs(hash(bowler_name)))
+        bowler_overs[bowler_name] = st.number_input(
+            f"{bowler_name} remaining overs:",
+            min_value=0.0, max_value=4.0, value=0.0, step=0.5,
+            key=overs_key
+        )
+
+    st.subheader("Match Venue")
+    venues = sorted(model_df["venue"].dropna().unique().tolist())
+    venue = st.selectbox("Match Venue:", options=venues)
+
+    if st.button("PREDICT WIN PROBABILITY", type="primary", use_container_width=True):
         try:
+            if not striker or not non_striker:
+                raise ValueError("Please select both striker and non-striker.")
+            if striker == non_striker:
+                raise ValueError("Striker and non-striker must be different players.")
+
+            batters_text = "\n".join(st.session_state.get("selected_batters", []))
+            bowlers_text = "\n".join(
+                f"{name} - {bowler_overs[name]}"
+                for name in st.session_state.get("selected_bowlers", [])
+            )
+
             probability, unknown_players, features = calculate_prediction(
                 score=score, target=target, wickets=wickets, last3=last3,
                 striker=striker, non_striker=non_striker,
-                key_batters=batters, key_bowlers=bowlers, venue=venue
+                key_batters=batters_text, key_bowlers=bowlers_text,
+                venue=venue
             )
+
             left, right = st.columns(2)
-            left.metric("Chasing team win probability", f"{probability*100:.2f}%")
-            right.metric("Opposition win probability", f"{(1-probability)*100:.2f}%")
-            with st.expander("Model features used"):
-                st.json({k: (round(float(v), 3) if isinstance(v, (int, float, np.number)) else v) for k,v in features.items()})
+            left.metric("Chasing Team Win Probability", f"{probability * 100:.2f}%")
+            right.metric("Opposition Win Probability", f"{(1 - probability) * 100:.2f}%")
             if unknown_players:
-                st.warning("No historical player record found; league-average defaults used for: " + ", ".join(sorted(set(unknown_players))))
-            st.caption("Model estimates are not guaranteed match outcomes.")
-        except Exception as e:
-            st.error(f"Unable to generate prediction: {e}")
+                st.warning("Some players have no historical records: " + ", ".join(sorted(set(unknown_players))))
+            st.caption("These are model estimates, not guaranteed match outcomes.")
+        except Exception as error:
+            st.error(f"Prediction error: {error}")
+
 except Exception as e:
     st.error(f"App setup failed: {e}")
     st.info("Please refresh after a short wait. If this persists, share the error text.")
